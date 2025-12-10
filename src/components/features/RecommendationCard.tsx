@@ -5,6 +5,7 @@ import { ROUTES } from '@/utils/constants';
 import type { Course, RecommendationTag } from '@/types';
 import { studentService } from '@/services/studentService';
 import { useToast } from '@/context/ToastContext';
+import { storage } from '@/utils/storage';
 
 interface RecommendationCardProps {
   course: Course;
@@ -46,12 +47,17 @@ export const RecommendationCard = ({ course, matchPercentage, matchReason, tags 
 
     try {
       setLoading(true);
-      await studentService.addToPlan('1', course);
+      const studentId = storage.getStudentId();
+      if (!studentId) {
+        throw new Error('Student ID not found');
+      }
+      await studentService.addToPlan(studentId, course);
       setIsPlanned(true);
       showToast('Added to plan', 'success');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to add to plan:', error);
-      showToast('Failed to add to plan', 'error');
+      const errorMessage = error.response?.data?.message || error.response?.data?.error?.message || error.message || 'Failed to add to plan';
+      showToast(errorMessage, 'error');
     } finally {
       setLoading(false);
     }

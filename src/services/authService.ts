@@ -1,32 +1,92 @@
 import api from '@/api/axios';
-import type { AuthResponse, User } from '@/types';
-import { mockUser } from '@/mocks';
+import type { AuthResponse, AuthResponseRaw, User } from '@/types';
+import { API_ENDPOINTS } from '@/utils/constants';
+import { storage } from '@/utils/storage';
+
+// Helper function to normalize backend response to AuthResponse
+const normalizeAuthResponse = (data: AuthResponseRaw): AuthResponse => {
+  const user: User = {
+    id: data.userId,
+    name: data.name,
+    email: data.email,
+    role: data.role.toLowerCase() as 'student' | 'admin',
+    nuid: data.nuid || undefined,
+    username: data.username,
+  };
+
+  return {
+    token: data.token,
+    user,
+    studentId: data.studentId,
+  };
+};
 
 export const authService = {
   login: async (email: string, password: string): Promise<AuthResponse> => {
-    // @TODO: Replace with actual API call
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 500));
+    const response = await api.post<AuthResponseRaw>(API_ENDPOINTS.LOGIN, {
+      email,
+      password,
+    });
     
-    // Mock response
-    return {
-      token: 'mock-jwt-token',
-      user: mockUser
-    };
+    // Normalize response
+    const normalizedResponse = normalizeAuthResponse(response.data);
+    
+    // Store token and user info
+    if (normalizedResponse.token) {
+      storage.setToken(normalizedResponse.token);
+      storage.setUser(normalizedResponse.user);
+      // Only store studentId if it's explicitly provided (not userId)
+      // Note: user.id is userId, not studentId - they are different!
+      if (normalizedResponse.studentId) {
+        storage.setStudentId(normalizedResponse.studentId);
+      }
+    }
+    
+    return normalizedResponse;
   },
   
-  register: async (fullName: string, email: string, password: string): Promise<AuthResponse> => {
-    // @TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500));
+  register: async (
+    firstName: string,
+    lastName: string,
+    username: string,
+    email: string,
+    password: string
+  ): Promise<AuthResponse> => {
+    const response = await api.post<AuthResponseRaw>(API_ENDPOINTS.REGISTER, {
+      firstName,
+      lastName,
+      username,
+      email,
+      password,
+      major: 'Information Systems',
+    });
     
-    return {
-      token: 'mock-jwt-token',
-      user: { ...mockUser, name: fullName, email }
-    };
+    // Normalize response
+    const normalizedResponse = normalizeAuthResponse(response.data);
+    
+    // Store token and user info
+    if (normalizedResponse.token) {
+      storage.setToken(normalizedResponse.token);
+      storage.setUser(normalizedResponse.user);
+      // Only store studentId if it's explicitly provided (not userId)
+      // Note: user.id is userId, not studentId - they are different!
+      if (normalizedResponse.studentId) {
+        storage.setStudentId(normalizedResponse.studentId);
+      }
+    }
+    
+    return normalizedResponse;
   },
   
   logout: async (): Promise<void> => {
-    // @TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 200));
+    try {
+      await api.post(API_ENDPOINTS.LOGOUT);
+    } catch (error) {
+      // Even if API call fails, clear local storage
+      console.error('Logout API error:', error);
+    } finally {
+      // Clear local storage
+      storage.clearAll();
+    }
   }
 };

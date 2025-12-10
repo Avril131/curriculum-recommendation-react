@@ -1,14 +1,17 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { PageLayout } from '@/components/layout/PageLayout';
-import { ROUTES } from '@/utils/constants';
+import { ROUTES, PAGINATION } from '@/utils/constants';
 import { RecommendationCard } from '@/components/features/RecommendationCard';
 import type { Recommendation, StudentProfile } from '@/types';
 import { recommendationService } from '@/services/recommendationService';
 import { studentService } from '@/services/studentService';
+import { useToast } from '@/context/ToastContext';
+import { storage } from '@/utils/storage';
 
 export function Recommendations() {
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState<'Degree Requirements' | 'Next Semester' | 'Popular'>('Degree Requirements');
   const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
   const [student, setStudent] = useState<StudentProfile | null>(null);
@@ -20,28 +23,37 @@ export function Recommendations() {
         setLoading(true);
         
         const profilePromise = studentService.getProfile();
+        const [profileData] = await Promise.all([profilePromise]);
+        setStudent(profileData);
+        
+        // Get studentId from storage (student record id, not userId)
+        const studentId = storage.getStudentId() || undefined;
+        const limit = PAGINATION.DEFAULT_PAGE_SIZE;
         
         let recsPromise: Promise<Recommendation[]>;
         switch (activeTab) {
           case 'Degree Requirements':
-            recsPromise = recommendationService.getRequirementsRecommendations('1');
+            if (!studentId) {
+              throw new Error('Student ID is required for degree requirements');
+            }
+            recsPromise = recommendationService.getRequirementsRecommendations(studentId, limit);
             break;
           case 'Next Semester':
-            recsPromise = recommendationService.getNextSemesterRecommendations();
+            recsPromise = recommendationService.getNextSemesterRecommendations(studentId, limit);
             break;
           case 'Popular':
-            recsPromise = recommendationService.getPopularRecommendations();
+            recsPromise = recommendationService.getPopularRecommendations(studentId, limit);
             break;
           default:
-            recsPromise = recommendationService.getRecommendations();
+            recsPromise = recommendationService.getRecommendations(studentId);
         }
         
-        const [profileData, recsData] = await Promise.all([profilePromise, recsPromise]);
-        
-        setStudent(profileData);
+        const recsData = await recsPromise;
         setRecommendations(recsData);
-      } catch (error) {
+      } catch (error: any) {
         console.error('Failed to fetch data:', error);
+        const errorMessage = error.response?.data?.message || error.response?.data?.error?.message || error.message || 'Failed to load recommendations';
+        showToast(errorMessage, 'error');
       } finally {
         setLoading(false);
       }

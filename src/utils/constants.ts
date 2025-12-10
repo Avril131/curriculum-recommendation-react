@@ -15,14 +15,30 @@ export const API_ENDPOINTS = {
   STUDENT: (id: string | number) => `/students/${id}`,
   UPDATE_STUDENT: (id: string | number) => `/students/${id}`,
   COMPLETED_COURSES: (id: string | number) => `/students/${id}/completed-courses`,
+  PLAN: (id: string | number) => `/students/${id}/plan`,
+  ADD_TO_PLAN: (id: string | number) => `/students/${id}/plan`,
+  REMOVE_FROM_PLAN: (id: string | number, courseId: string | number) => `/students/${id}/plan/${courseId}`,
+  
+  // Enrollments (Current Semester Course Management)
+  REGISTER_CURRENT: '/enrollments/register-current',
+  CURRENT_SEMESTER: (studentId: string | number) => `/enrollments/student/${studentId}/current-semester`,
+  DROP_ENROLLMENT: (enrollmentId: string | number) => `/enrollments/${enrollmentId}/drop`,
+  COMPLETE_ENROLLMENT: (enrollmentId: string | number) => `/enrollments/${enrollmentId}/complete`,
+  COMPLETED_ENROLLMENTS: (studentId: string | number) => `/enrollments/student/${studentId}/completed`,
   
   // Courses
   COURSES: '/courses',
   COURSE_DETAIL: (id: string | number) => `/courses/${id}`,
+  COURSES_BY_DIFFICULTY: (difficulty: string) => `/courses/difficulty/${difficulty}`,
+  COURSES_BY_DEPARTMENT: (department: string) => `/courses/department/${department}`,
+  COURSES_ACTIVE: '/courses/active',
+  COURSES_AVAILABLE: (studentId: string | number) => `/courses/available/${studentId}`,
+  COURSES_BY_CODE: (courseCode: string) => `/courses/code/${courseCode}`,
   SEARCH_COURSES: '/courses/search',
   
   // Recommendations
-  REQUIREMENTS: (studentId: string | number) => `/recommendations/requirements/${studentId}`,
+  REQUIREMENTS: '/recommendations/requirements', // Query parameter version: ?studentId=5&limit=10
+  REQUIREMENTS_BY_ID: (studentId: string | number) => `/recommendations/${studentId}/degree-requirements`, // Path parameter version: /recommendations/5/degree-requirements?limit=10
   NEXT_SEMESTER: '/recommendations/next-semester',
   POPULAR: '/recommendations/popular',
 };

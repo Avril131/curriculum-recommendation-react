@@ -4,9 +4,11 @@ import { PageLayout } from '@/components/layout/PageLayout';
 import { UserCircleIcon, TrashIcon, PencilIcon } from '@heroicons/react/24/solid';
 import type { StudentProfile } from '@/types';
 import { studentService } from '@/services/studentService';
+import { courseService } from '@/services/courseService';
 import { ROUTES } from '@/utils/constants';
 import { useToast } from '@/context/ToastContext';
 import { EditProfileModal } from '@/components/common/EditProfileModal';
+import { storage } from '@/utils/storage';
 
 export const Profile = () => {
   const navigate = useNavigate();
@@ -21,8 +23,10 @@ export const Profile = () => {
         setLoading(true);
         const data = await studentService.getProfile();
         setStudent(data);
-      } catch (error) {
+      } catch (error: any) {
         console.error('Failed to fetch profile:', error);
+        const errorMessage = error.response?.data?.message || error.response?.data?.error?.message || error.message || 'Failed to load profile';
+        showToast(errorMessage, 'error');
       } finally {
         setLoading(false);
       }
@@ -42,25 +46,36 @@ export const Profile = () => {
       };
       setStudent(updatedStudent);
       
-      await studentService.updateProfile('1', { interests: data.interests });
+      const studentId = storage.getStudentId();
+      if (!studentId) {
+        throw new Error('Student ID not found');
+      }
+      await studentService.updateProfile(studentId, { interests: data.interests });
       // @TODO: Also update user info via API if supported
       
       showToast('Profile updated successfully!', 'success');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to update profile:', error);
-      showToast('Failed to update profile.', 'error');
+      const errorMessage = error.response?.data?.message || error.response?.data?.error?.message || error.message || 'Failed to update profile';
+      showToast(errorMessage, 'error');
     }
   };
 
   const handleRemoveFromPlan = async (courseId: string | number) => {
     if (!student) return;
     try {
-      const updatedProfile = await studentService.removeFromPlan('1', courseId);
-      setStudent(updatedProfile);
+      const studentId = storage.getStudentId();
+      if (!studentId) {
+        throw new Error('Student ID not found');
+      }
+      await studentService.removeFromPlan(studentId, courseId);
+      const plan = await studentService.getPlan(studentId);
+      setStudent(prev => prev ? { ...prev, plannedCourses: plan } : prev);
       showToast('Course removed from plan', 'success');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to remove course from plan:', error);
-      showToast('Failed to remove course', 'error');
+      const errorMessage = error.response?.data?.message || error.response?.data?.error?.message || error.message || 'Failed to remove course from plan';
+      showToast(errorMessage, 'error');
     }
   };
 
@@ -107,10 +122,6 @@ export const Profile = () => {
                 <p className="text-neuRed font-bold">MSIS Student</p>
               </div>
               <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-gray-400 uppercase">NUID</label>
-                  <p className="font-bold text-neuBlack">{student.user.nuid}</p>
-                </div>
                 <div>
                   <label className="block text-xs font-bold text-gray-400 uppercase">Email</label>
                   <p className="font-bold text-neuBlack">{student.user.email}</p>
@@ -159,7 +170,21 @@ export const Profile = () => {
                         <td className="py-4 text-gray-500">{record.term}</td>
                         <td className="py-4 font-bold text-neuBlack">{record.grade}</td>
                         <td className="py-4 text-right">
-                          <a href="#" className="neu-link text-xs">View</a>
+                          <button
+                            className="neu-link text-xs"
+                            onClick={async () => {
+                              try {
+                                const course = await courseService.getCourseByCode(record.courseCode);
+                                navigate(ROUTES.COURSE_DETAIL.replace(':id', String(course.id)));
+                              } catch (error: any) {
+                                console.error('Failed to open course detail:', error);
+                                const errorMessage = error.response?.data?.message || error.response?.data?.error?.message || error.message || 'Failed to open course detail';
+                                showToast(errorMessage, 'error');
+                              }
+                            }}
+                          >
+                            View
+                          </button>
                         </td>
                       </tr>
                     ))}

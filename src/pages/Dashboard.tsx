@@ -7,8 +7,11 @@ import { RecommendationCard } from '@/components/features/RecommendationCard';
 import type { StudentProfile, Recommendation } from '@/types';
 import { studentService } from '@/services/studentService';
 import { recommendationService } from '@/services/recommendationService';
+import { useToast } from '@/context/ToastContext';
+import { storage } from '@/utils/storage';
 
 export const Dashboard = () => {
+  const { showToast } = useToast();
   const [student, setStudent] = useState<StudentProfile | null>(null);
   const [topRecommendation, setTopRecommendation] = useState<Recommendation | null>(null);
   const [loading, setLoading] = useState(true);
@@ -17,25 +20,34 @@ export const Dashboard = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        const [profileData, recommendationsData] = await Promise.all([
-          studentService.getProfile(),
-          recommendationService.getRecommendations()
-        ]);
+        const profileData = await studentService.getProfile();
         setStudent(profileData);
+        
+        // Get studentId from storage (the student record ID, not userId)
+        const studentId = storage.getStudentId();
+        if (!studentId) {
+          throw new Error('Student ID not found');
+        }
+        
+        // Get recommendations with limit
+        const recommendationsData = await recommendationService.getRecommendations(studentId, undefined, 1);
         
         // Get the recommendation with the highest match percentage (score)
         const bestRec = recommendationsData.sort((a, b) => b.score - a.score)[0];
         if (bestRec) {
           setTopRecommendation(bestRec);
         }
-      } catch (error) {
+      } catch (error: any) {
         console.error('Failed to fetch dashboard data:', error);
+        const errorMessage = error.response?.data?.message || error.response?.data?.error?.message || error.message || 'Failed to load dashboard data';
+        showToast(errorMessage, 'error');
       } finally {
         setLoading(false);
       }
     };
 
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (loading || !student) {
@@ -53,9 +65,9 @@ export const Dashboard = () => {
       <div className="container mx-auto p-6 md:p-12 max-w-7xl">
         {/* Welcome Header */}
         <div className="mb-10 border-b border-gray-300 pb-6">
-          <h1 className="text-4xl font-black text-neuBlack mb-2">Welcome back, {student.user.name}.</h1>
+          <h1 className="text-4xl font-black text-neuBlack mb-2">Welcome back, {student.user?.name || 'Student'}.</h1>
           <p className="text-gray-600 text-lg">
-            Master of Science in Information Systems | <span className="font-bold text-neuRed">{student.term}</span>
+            Master of Science in Information Systems | <span className="font-bold text-neuRed">{student.term || 'Current Term'}</span>
           </p>
         </div>
 
@@ -76,7 +88,7 @@ export const Dashboard = () => {
           <div className="bg-white p-8 shadow-sm border-l-4 border-neuRed flex items-center justify-between">
             <div>
               <p className="text-gray-500 text-xs font-bold uppercase tracking-widest">Current GPA</p>
-              <p className="text-5xl font-black text-neuRed mt-2">{student.gpa.toFixed(1)}</p>
+              <p className="text-5xl font-black text-neuRed mt-2">{(student.gpa || 0).toFixed(1)}</p>
             </div>
             <ChartBarIcon className="h-12 w-12 text-red-100" />
           </div>
